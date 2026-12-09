@@ -1,0 +1,19 @@
+models:
+  router:
+    provider: openrouter
+    model: openai/gpt-6.2-sol
+    temperature: 0
+  extractor:
+    provider: groq
+    model: openai/gpt-oss-20b
+    temperature: 0
+  chat:
+    provider: openrouter
+    model: google/gemini-4-hydrogen
+    temperature: 0.4
+
+base_url:
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+  groq:
+    base_url: https://api.groq.com/openai/v1

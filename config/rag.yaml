@@ -1,0 +1,55 @@
+data:
+  # Knowledge source locations; adjust paths to your project layout.
+  path: "data/"
+  faq: "data/faq/"
+  policies: "data/policies/"
+  guides: "data/guides/"
+  file_types:
+    - ".md"
+    - ".txt"
+    - ".pdf"
+
+rag:
+  chunking:
+    strategy: "recursive_character"
+    chunk_size: 1000
+    chunk_overlap: 150
+    separators:
+      - "\n\n"
+      - "\n"
+      - ". "
+      - " "
+
+  embedding:
+    provider: "openai"
+    model: "text-embedding-3-small"
+    dimensions: 1536
+    batch_size: 64
+
+  retrieval:
+    technique: "hybrid" # Combines semantic vector search and keyword search.
+    top_k: 8
+    score_threshold: 0.5
+    vector_metric: "cosine"
+    keyword_search_enabled: true
+    reranking:
+      enabled: true
+      top_k: 4
+
+  vector_store:
+    provider: "qdrant"
+    collection_name: "support_agent_kb"
+    persist_directory: "data/vector_store"
+
+  generation:
+    model: "gpt-4o-mini"
+    temperature: 0.2
+    max_output_tokens: 800
+    system_prompt: >-
+      Answer using the retrieved FAQ, policy, and guide content. If the sources do
+      not contain the answer, say so and do not invent information.
+
+  indexing:
+    refresh_on_start: false
+    include_source_metadata: true
+    include_page_number: true

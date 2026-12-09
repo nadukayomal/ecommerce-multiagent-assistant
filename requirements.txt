@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+loguru
+langchain
+langchain-community
+langchain-openai
+langchain-qdrant
+langgraph
+qdrant-client
+python-dotenv
+pydantic-settings
+httpx
+pyyaml
+pytest

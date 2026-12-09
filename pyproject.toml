@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-customer"
+version = "0.1.0"
+description = "Agentic customer application"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "loguru",
+    "langchain",
+    "langchain-community",
+    "langchain-openai",
+    "langchain-qdrant",
+    "langgraph",
+    "qdrant-client",
+    "python-dotenv",
+    "pydantic-settings",
+    "httpx",
+    "pyyaml",
+    "pytest",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
