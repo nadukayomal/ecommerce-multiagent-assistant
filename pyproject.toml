@@ -22,6 +22,8 @@ dependencies = [
     "httpx",
     "pyyaml",
     "pytest",
+    "sentence-transformers",
+    "pypdf",
 ]
 
 [tool.setuptools.packages.find]

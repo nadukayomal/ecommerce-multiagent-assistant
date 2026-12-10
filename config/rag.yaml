@@ -11,19 +11,15 @@ data:
 
 rag:
   chunking:
-    strategy: "recursive_character"
-    chunk_size: 1000
-    chunk_overlap: 150
-    separators:
-      - "\n\n"
-      - "\n"
-      - ". "
-      - " "
+    strategy: "parent-child"
+    parent_size: 1000
+    child_size: 400
+    child_overlap: 50
 
   embedding:
-    provider: "openai"
-    model: "text-embedding-3-small"
-    dimensions: 1536
+    provider: "sentence-transformers"
+    model: "sentence-transformers/all-MiniLM-L6-v2"
+    dimensions: 384
     batch_size: 64
 
   retrieval:
