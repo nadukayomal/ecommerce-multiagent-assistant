@@ -26,7 +26,8 @@ def test_get_base_url_returns_provider_urls():
 def test_get_rag_config_returns_embedding_dimensions():
 	rag_config = config_utils.get_rag_config()
 
-	assert rag_config["rag"]["embedding"]["dimensions"] == 1536
+	assert rag_config["rag"]["embedding"]["provider"] == "sentence-transformers"
+	assert rag_config["rag"]["embedding"]["dimensions"] == 384
 	assert rag_config["rag"]["embedding"]["batch_size"] == 64
 	assert rag_config["rag"]["retrieval"]["top_k"] == 8
 	assert rag_config["rag"]["retrieval"]["score_threshold"] == 0.5
