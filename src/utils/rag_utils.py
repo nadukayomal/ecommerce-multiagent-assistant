@@ -1,5 +1,83 @@
 import re
 from collections.abc import Mapping
+from pathlib import Path
+from typing import Dict, List
+
+from loguru import logger
+
+from src.utils.config_utils import get_rag_config
+
+FAQ_QUESTION_PATTERN = re.compile(r"^\s*\*\*Q:\s*(.*?)\*\*\s*$")
+FAQ_ANSWER_PATTERN = re.compile(r"^\s*A:\s*(.*)$")
+
+
+def load_faqs() -> List[Dict[str, str]]:
+	"""Load explicit question-and-answer pairs from configured FAQ Markdown files.
+
+	Args:
+		None.
+
+	Returns:
+		A list of dictionaries with ``query`` and ``answer`` string values.
+	"""
+	faq_directory = Path(get_rag_config()["data"]["faq"])
+	if not faq_directory.is_absolute():
+		faq_directory = Path(__file__).resolve().parents[2] / faq_directory
+
+	faq_files = sorted(faq_directory.glob("*.md"))
+	if not faq_files:
+		logger.warning("No FAQ Markdown files found in {}", faq_directory)
+		return []
+
+	faqs: List[Dict[str, str]] = []
+	for faq_file in faq_files:
+		try:
+			lines = faq_file.read_text(encoding="utf-8").splitlines()
+		except OSError as exc:
+			logger.error("Could not read FAQ file {}: {}", faq_file, exc)
+			raise
+
+		index = 0
+		while index < len(lines):
+			question_match = FAQ_QUESTION_PATTERN.match(lines[index])
+			if question_match is None:
+				index += 1
+				continue
+
+			query = question_match.group(1).strip()
+			answer_lines: List[str] = []
+			answer_started = False
+			next_index = index + 1
+
+			# Collect the answer until the next marked question. Markdown
+			# headings are section labels, not part of the preceding answer.
+			while next_index < len(lines):
+				line = lines[next_index]
+				if FAQ_QUESTION_PATTERN.match(line):
+					break
+
+				answer_match = FAQ_ANSWER_PATTERN.match(line)
+				if answer_match is not None:
+					answer_started = True
+					answer_lines.append(answer_match.group(1).strip())
+				elif answer_started and not line.lstrip().startswith("#"):
+					answer_lines.append(line.strip())
+
+				next_index += 1
+
+			answer = "\n".join(line for line in answer_lines if line).strip()
+			if query and answer:
+				faqs.append({"query": query, "answer": answer})
+			else:
+				logger.warning(
+					"Skipping FAQ entry without both a question and answer in {}",
+					faq_file,
+				)
+
+			# Revisit the next question on the following loop iteration.
+			index = next_index
+
+	return faqs
 
 
 def format_docs(docs):
