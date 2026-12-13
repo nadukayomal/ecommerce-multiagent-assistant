@@ -42,9 +42,12 @@ from src.utils.config_utils import get_env, get_rag_config
 
 QDRANT_URL = get_env("QDRANT_URL") or get_env("QDRANT_CLUSTER_ENDPOINT")
 QDRANT_API_KEY = get_env("QDRANT_API_KEY")
-QDRANT_COLLECTION_NAME = get_env("QDRANT_COLLECTION_NAME")
 RAG_CONFIG = get_rag_config()
 RAG_SETTINGS = RAG_CONFIG["rag"]
+VECTOR_STORE_SETTINGS = RAG_SETTINGS.get("vector_store", {})
+QDRANT_COLLECTION_NAME = get_env("QDRANT_COLLECTION_NAME") or VECTOR_STORE_SETTINGS.get(
+    "collection_name"
+)
 VECTOR_SIZE = RAG_SETTINGS["embedding"]["dimensions"]
 BATCH_SIZE = RAG_SETTINGS["embedding"]["batch_size"]
 TOP_K = RAG_SETTINGS["retrieval"]["top_k"]
@@ -66,22 +69,30 @@ def get_qdrant_client() -> QdrantClient:
     if _qdrant_client is not None:
         return _qdrant_client
 
-    if not QDRANT_URL:
-        raise RuntimeError(
-            "QDRANT_URL is not set.  Add it to your .env file.\n"
-            "Example: QDRANT_URL=https://xxxxx.us-east.aws.cloud.qdrant.io"
+    if QDRANT_URL:
+        if not QDRANT_API_KEY:
+            raise RuntimeError(
+                "QDRANT_API_KEY is not set. Add it to your .env file."
+            )
+        _qdrant_client = QdrantClient(
+            url=QDRANT_URL,
+            api_key=QDRANT_API_KEY,
+            timeout=30,
         )
-    if not QDRANT_API_KEY:
-        raise RuntimeError(
-            "QDRANT_API_KEY is not set.  Add it to your .env file."
-        )
+        logger.info("Connected to Qdrant Cloud at {}", QDRANT_URL)
+    else:
+        persist_directory = VECTOR_STORE_SETTINGS.get("persist_directory")
+        if not isinstance(persist_directory, str) or not persist_directory:
+            raise RuntimeError(
+                "Set QDRANT_URL and QDRANT_API_KEY or configure "
+                "rag.vector_store.persist_directory."
+            )
+        if not os.path.isabs(persist_directory):
+            persist_directory = os.path.join(PROJECT_ROOT, persist_directory)
+        os.makedirs(persist_directory, exist_ok=True)
+        _qdrant_client = QdrantClient(path=persist_directory)
+        logger.info("Connected to local Qdrant storage at {}", persist_directory)
 
-    _qdrant_client = QdrantClient(
-                                    url=QDRANT_URL,
-                                    api_key=QDRANT_API_KEY,
-                                    timeout=30,
-                                    )    
-    logger.info("Connected to Qdrant Cloud at {}", QDRANT_URL)
     return _qdrant_client
 
 
@@ -278,49 +289,49 @@ def collection_exists(collection_name: str = QDRANT_COLLECTION_NAME) -> bool:
     return collection_name in existing
 
 
-# def ensure_kb_ingested(
-#                         collection_name: str = QDRANT_COLLECTION_NAME,
-#                         source: str = "kb",
-#                         strategy: str = "parent_child",
-#                         ) -> None:
-#     """
-#     Check if the Qdrant collection has data; if not, run the ingestion pipeline.
+def ensure_kb_ingested(
+                        collection_name: str = QDRANT_COLLECTION_NAME,
+                        source: str = "kb",
+                        strategy: str = "parent_child",
+                        ) -> None:
+    """
+    Check if the Qdrant collection has data; if not, run the ingestion pipeline.
 
-#     Called automatically by ``build_agent()`` so the agent always has a
-#     populated knowledge base without manual ``scripts/ingest_to_qdrant.py``
-#     invocations.
+    Called automatically by ``build_agent()`` so the agent always has a
+    populated knowledge base without manual ``scripts/ingest_to_qdrant.py``
+    invocations.
 
-#     Args:
-#         collection_name: Qdrant collection to check.
-#         source: Document source for ingestion (``kb``, ``markdown``, ``jsonl``).
-#         strategy: Chunking strategy (``parent_child``, ``fixed``, etc.).
-#     """
-#     try:
-#         if collection_exists(collection_name):
-#             n = count_points(collection_name)
-#             if n > 0:
-#                 logger.info(
-#                     "✓ Qdrant KB ready — collection '{}' has {} points, skipping ingestion",
-#                     collection_name,
-#                     n,
-#                 )
-#                 return
-#             logger.info(
-#                 "Collection '{}' exists but is empty — ingesting...",
-#                 collection_name,
-#             )
-#         else:
-#             logger.info(
-#                 "Collection '{}' not found — running KB ingestion...",
-#                 collection_name,
-#             )
+    Args:
+        collection_name: Qdrant collection to check.
+        source: Document source for ingestion (``kb``, ``markdown``, ``jsonl``).
+        strategy: Chunking strategy (``parent_child``, ``fixed``, etc.).
+    """
+    try:
+        if collection_exists(collection_name):
+            n = count_points(collection_name)
+            if n > 0:
+                logger.info(
+                    "✓ Qdrant KB ready — collection '{}' has {} points, skipping ingestion",
+                    collection_name,
+                    n,
+                )
+                return
+            logger.info(
+                "Collection '{}' exists but is empty — ingesting...",
+                collection_name,
+            )
+        else:
+            logger.info(
+                "Collection '{}' not found — running KB ingestion...",
+                collection_name,
+            )
 
-#         from services.ingest_service.pipeline import run_ingest
+        from services.ingest_service.pipeline import run_ingest
 
-#         n = run_ingest(source=source, strategy=strategy, recreate=False)
-#         logger.success("✓ KB auto-ingested: {} points into '{}'", n, collection_name)
+        n = run_ingest(source=source, strategy=strategy, recreate=False)
+        logger.success("✓ KB auto-ingested: {} points into '{}'", n, collection_name)
 
-#     except Exception as exc:
-#         logger.warning(
-#             "KB auto-ingest failed (RAG will work without cache warm-up): {}", exc
-#         )
+    except Exception as exc:
+        logger.warning(
+            "KB auto-ingest failed (RAG will work without cache warm-up): {}", exc
+        )

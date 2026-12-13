@@ -11,19 +11,15 @@ data:
 
 rag:
   chunking:
-    strategy: "recursive_character"
-    chunk_size: 1000
-    chunk_overlap: 150
-    separators:
-      - "\n\n"
-      - "\n"
-      - ". "
-      - " "
+    strategy: "parent-child"
+    parent_size: 1000
+    child_size: 400
+    child_overlap: 50
 
   embedding:
-    provider: "openai"
-    model: "text-embedding-3-small"
-    dimensions: 1536
+    provider: "sentence-transformers"
+    model: "sentence-transformers/all-MiniLM-L6-v2"
+    dimensions: 384
     batch_size: 64
 
   retrieval:
@@ -44,12 +40,25 @@ rag:
   generation:
     model: "gpt-4o-mini"
     temperature: 0.2
-    max_output_tokens: 800
-    system_prompt: >-
-      Answer using the retrieved FAQ, policy, and guide content. If the sources do
-      not contain the answer, say so and do not invent information.
+    max_output_tokens: 1000
 
   indexing:
     refresh_on_start: false
     include_source_metadata: true
     include_page_number: true
+
+crag:
+  crag_confidence_threshold: 0.5
+  crag_expanded_k: 8
+  top_k_results: 4
+
+cag:
+  collection_name: support_agent_cache # Qdrant collection for cached entries
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2
+  vector_size: 384                    # Sentence Transformer embedding dimension
+  distance_metric: Cosine
+  similarity_threshold: 0.88          # Starting baseline for OpenAI v3 embeddings;
+                                      # tune empirically (typically 0.85-0.92) on real paraphrases
+                                      # vs. near-misses so wrong answers are not served
+  cache_ttl: 86400                    # TTL per entry in seconds (24h). 0 = no expiry
+  max_cache_size: 5000                # Increase from 1000 if traffic is high; enforce LRU/FIFO eviction

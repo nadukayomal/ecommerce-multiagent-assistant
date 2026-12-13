@@ -10,7 +10,7 @@ models:
   chat:
     provider: openrouter
     model: google/gemini-4-hydrogen
-    temperature: 0.4
+    temperature: 0.8
 
 base_url:
   openrouter:

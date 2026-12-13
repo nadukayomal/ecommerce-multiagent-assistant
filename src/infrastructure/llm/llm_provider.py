@@ -35,7 +35,8 @@ def chat_llm(
             model = chat_model,
             base_url = chat_base_url,
             api_key = get_env("OPENROUTER_API_KEY"),
-            temperature = chat_temperature
+            temperature = chat_temperature,
+            max_tokens: int = 512,
             ) -> ChatOpenAI:
     """This model sepecifically used for chatting function"""
 
@@ -45,7 +46,7 @@ def chat_llm(
             base_url = base_url,
             api_key = api_key,
             temperature = temperature,
-            max_tokens=512,
+            max_tokens=max_tokens,
         )
     except Exception as exc:
         logger.error("Cannot provide llm for chat {}", exc)
