@@ -2,6 +2,8 @@ from pathlib import Path
 
 from src.infrastructure.db import qdrant_client
 from src.services.ingest_service import pipeline
+from src.services.chat_service import rag_service
+from src.services.ingest_service.embedder import HashEmbedder
 from scripts import ingest_to_qdrant
 
 
@@ -121,3 +123,42 @@ def test_delete_collection_does_not_delete_missing_collection(monkeypatch):
     monkeypatch.setattr(ingest_to_qdrant, "collection_exists", lambda name: False)
 
     assert ingest_to_qdrant.delete_collection("missing_collection") is False
+
+
+def test_qdrant_retriever_uses_langchain_hook_and_deduplicates_parent_chunks(
+    monkeypatch,
+):
+    search_calls = []
+
+    def fake_search_chunk(query_vector, top_k, score_threshold):
+        search_calls.append((query_vector, top_k, score_threshold))
+        return [
+            {
+                "chunk_text": "child one",
+                "parent_text": "parent text",
+                "parent_id": "parent-1",
+                "url": "faq.md",
+                "score": 0.9,
+            },
+            {
+                "chunk_text": "child two",
+                "parent_text": "parent text",
+                "parent_id": "parent-1",
+                "url": "faq.md",
+                "score": 0.8,
+            },
+        ]
+
+    monkeypatch.setattr(rag_service, "search_chunk", fake_search_chunk)
+    retriever = rag_service.QdrantRetriever(
+        embedder=HashEmbedder(dimensions=8),
+        top_k=3,
+        score_threshold=0.25,
+    )
+
+    documents = retriever.invoke("how do I get a refund?")
+
+    assert len(documents) == 1
+    assert documents[0].page_content == "parent text"
+    assert documents[0].metadata["child_text"] == "child one"
+    assert search_calls[0][1:] == (3, 0.25)
