@@ -6,6 +6,8 @@ langchain
 langchain-community
 langchain-openai
 langchain-qdrant
+langchain-tavily
+tavily-python>=0.5.0
 langgraph>=0.2
 
 # --- API layer ---

@@ -31,6 +31,8 @@ dependencies = [
     "langchain-community",
     "langchain-openai",
     "langchain-qdrant",
+    "langchain-tavily",
+    "tavily-python>=0.5.0",
     "langgraph>=0.2",
     "rank-bm25>=0.2.2",
     "sentence-transformers>=3.0",
