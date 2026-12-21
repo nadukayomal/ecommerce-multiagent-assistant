@@ -63,6 +63,21 @@ def test_memory_fact_round_trip():
     assert restored.deleted is False
 
 
+def test_memory_fact_supports_customer_id_store_contract():
+    fact = MemoryFact(
+        id="fact-2",
+        user_id="customer-2",
+        customer_id="customer-2",
+        text="Customer prefers email updates.",
+        score=0.8,
+    )
+
+    restored = MemoryFact.from_dict(fact.to_dict())
+
+    assert fact.customer_id == fact.user_id
+    assert restored.customer_id == "customer-2"
+
+
 def test_episode_round_trip_with_conversation_turn():
     turn = ConversationTurn(
         user_id="customer-1",
@@ -86,6 +101,7 @@ def test_episode_round_trip_with_conversation_turn():
     restored = Episode.from_dict(episode.to_dict())
 
     assert restored == episode
+    assert restored.customer_id == "customer-1"
     assert restored.turns[0].content == "I will check the order."
 
 

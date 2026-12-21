@@ -369,6 +369,7 @@ class EpisodicMemoryStore:
 
                 episode = Episode(
                     id=str(result.id),
+                    user_id=str(result.customer_id),
                     customer_id=str(result.customer_id),
                     session_id=result.session_id,
                     summary=result.summary,
@@ -463,6 +464,7 @@ class EpisodicMemoryStore:
 
             return Episode(
                 id=str(result.id),
+                user_id=str(result.customer_id),
                 customer_id=str(result.customer_id),
                 session_id=result.session_id,
                 summary=result.summary,
@@ -563,6 +565,7 @@ class EpisodicMemoryStore:
                 episodes.append(
                     Episode(
                         id=str(result.id),
+                        user_id=str(result.customer_id),
                         customer_id=str(result.customer_id),
                         session_id=result.session_id,
                         summary=result.summary,

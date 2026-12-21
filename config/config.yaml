@@ -1,0 +1,5 @@
+tavily:
+  timezone: "Asia/Colombo"
+  max_result: 5
+  search_depth: "advanced"
+  prefer_domains: []
