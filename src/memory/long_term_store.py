@@ -284,6 +284,7 @@ class LongTermMemoryStore:
 
                 fact = MemoryFact(
                     id=row.id,
+                    user_id=row.customer_id,
                     customer_id=row.customer_id,
                     text=row.text,
                     score=row.score,
@@ -382,6 +383,7 @@ class LongTermMemoryStore:
                 facts.append(
                     MemoryFact(
                         id=str(row.id),
+                        user_id=row.customer_id,
                         customer_id=row.customer_id,
                         text=row.text,
                         score=row.score,

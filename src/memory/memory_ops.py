@@ -434,6 +434,7 @@ class MemoryDistiller:
             # Construct the long-term memory object.
             fact = MemoryFact(
                 id=str(uuid.uuid4()),
+                user_id=customer_id,
                 customer_id=customer_id,
                 text=text,
                 score=score,

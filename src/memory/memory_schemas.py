@@ -145,11 +145,18 @@ class MemoryFact:
 
     pin: bool = False
     deleted: bool = False
+    customer_id: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        """Default the CRM customer ID to the legacy memory owner ID."""
+        if self.customer_id is None:
+            self.customer_id = self.user_id
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.id,
             "user_id": self.user_id,
+            "customer_id": self.customer_id,
             "text": self.text,
             "score": self.score,
             "tags": self.tags,
@@ -165,6 +172,7 @@ class MemoryFact:
         return cls(
             id=str(data["id"]) if data.get("id") else None,
             user_id=data["user_id"],
+            customer_id=data.get("customer_id"),
             text=data["text"],
             score=data["score"],
             tags=data.get("tags", []),
@@ -211,11 +219,18 @@ class Episode:
     id: Optional[str] = None
 
     topic_tags: List[str] = field(default_factory=list)
+    customer_id: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        """Default the CRM customer ID to the legacy memory owner ID."""
+        if self.customer_id is None:
+            self.customer_id = self.user_id
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.id,
             "user_id": self.user_id,
+            "customer_id": self.customer_id,
             "session_id": self.session_id,
             "summary": self.summary,
             "topic_tags": self.topic_tags,
@@ -230,6 +245,7 @@ class Episode:
         return cls(
             id=str(data["id"]) if data.get("id") else None,
             user_id=data["user_id"],
+            customer_id=data.get("customer_id"),
             session_id=data["session_id"],
             summary=data["summary"],
             topic_tags=data.get("topic_tags", []),

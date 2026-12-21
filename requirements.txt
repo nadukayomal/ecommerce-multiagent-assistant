@@ -9,6 +9,7 @@ langchain-qdrant
 langchain-tavily
 tavily-python>=0.5.0
 langgraph>=0.2
+mcp>=1.0.0,<2
 
 # --- API layer ---
 fastapi>=0.115
