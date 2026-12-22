@@ -103,7 +103,7 @@ def _stage_label_safe(stage: str) -> str:
         with underscores replaced by spaces and its first letter capitalized.
     """
     try:
-        from api.event_labels import stage_label # implement later by myself
+        from src.api.event_labels import stage_label
         return stage_label(stage)
     except Exception:
         return stage.replace("_", " ").capitalize()
