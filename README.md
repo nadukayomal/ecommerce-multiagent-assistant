@@ -1,598 +1,231 @@
-# E-Commerce Multi-Agent Customer Support Assistant
+# ShopAssist AI
 
-> **This project is still ongoing and under active development.**
+### E-commerce Customer Support Agent
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![LangChain](https://img.shields.io/badge/LangChain-Core-1C3C3C?logo=langchain&logoColor=white)](https://www.langchain.com/)
-[![LangGraph](https://img.shields.io/badge/LangGraph-0.2%2B-1C3C3C?logo=langchain&logoColor=white)](https://www.langchain.com/langgraph)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0%2B-D71F00?logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20pgvector-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
-[![Qdrant](https://img.shields.io/badge/Qdrant-1.9%2B-DC244C)](https://qdrant.tech/)
-[![Pydantic](https://img.shields.io/badge/Pydantic-2.7%2B-E92063?logo=pydantic&logoColor=white)](https://docs.pydantic.dev/)
-[![LangFuse](https://img.shields.io/badge/LangFuse-3.0%2B-000000)](https://langfuse.com/)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-Development-yellow.svg)](#project-status)
+[![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-Agent-1C3C3C?logo=langchain&logoColor=white)](https://www.langchain.com/langgraph)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20Search-DC244C)](https://qdrant.tech/)
 
-An in-development, multi-agent e-commerce customer support system built with Python, LangChain, LangGraph, Qdrant, Supabase PostgreSQL, pgvector, FastAPI, and LangFuse.
+ShopAssist AI is an e-commerce customer-support assistant. It routes customer
+questions to the right source, so live order information comes from CRM data,
+store guidance comes from the knowledge base, and customer preferences can be
+remembered across conversations.
 
-The system combines:
+> **Project status:** Active development. Protect customer-facing and
+> maintenance endpoints with your application’s authentication and
+> authorization layer before production use.
 
-- Cache-Augmented Generation (CAG)
-- Corrective Retrieval-Augmented Generation (CRAG)
-- Semantic knowledge-base retrieval
-- Short-term, long-term, episodic, and procedural memory
-- CRM order, payment, shipment, ticket, and return operations
-- Synthetic CRM data generation
-- Structured AI/embedding/chat configuration
-- Observability for LLM and tool operations
+## Table of contents
 
-## Table of Contents
-
-- [Problem and Solution](#problem-and-solution)
-- [Features](#features)
+- [Main problems and solutions](#main-problems-and-solutions)
+- [What it does](#what-it-does)
 - [Architecture](#architecture)
-- [End-to-End Workflow](#end-to-end-workflow)
-- [Project Structure](#project-structure)
-- [Technology Stack](#technology-stack)
+- [Project structure](#project-structure)
+- [Core technology](#core-technology)
 - [Requirements](#requirements)
-- [Configuration](#configuration)
-- [Installation](#installation)
-- [Running the Project](#running-the-project)
-- [Knowledge-Base and Cache Setup](#knowledge-base-and-cache-setup)
-- [Supabase Setup](#supabase-setup)
-- [Testing](#testing)
-- [Troubleshooting](#troubleshooting)
-- [Project Status](#project-status)
-- [Security Guidelines](#security-guidelines)
-- [License](#license)
+- [Setup](#setup)
+- [Run](#run)
+- [Main API routes](#main-api-routes)
+- [Test](#test)
+- [Security notes](#security-notes)
 
-## Problem and Solution
+## Main problems and solutions
 
-### Problems Addressed
+| Main problem | How ShopAssist AI addresses it |
+|---|---|
+| Support questions need different kinds of information. | The LangGraph agent routes requests to CRM, knowledge search, web search, or a direct response. |
+| Answers about orders and customer records must be current. | CRM tools retrieve transactional information from Supabase PostgreSQL rather than relying on generated or cached answers. |
+| Store policies and product guidance can be hard to find across documents. | The ingestion pipeline indexes configured FAQ, policy, and guide content in Qdrant for retrieval. |
+| Similar policy questions can cause repeated retrieval and generation work. | A semantic answer cache can return a suitable cached answer; on a miss, corrective retrieval searches the knowledge base before answering. |
+| A conversation may need customer context from earlier messages. | Short-term conversation history and durable customer facts are stored separately from live CRM data. |
+| Support capabilities need to be accessible to applications and agent hosts. | FastAPI exposes REST endpoints, while MCP servers expose CRM, memory, retrieval, cache, and web-search tools. |
 
-- Customers ask repeated support questions, causing avoidable LLM and retrieval costs.
-- Standard RAG can return weak evidence and generate answers even when retrieval confidence is low.
-- Customer history is distributed across chat turns, customer preferences, completed conversations, and live CRM records.
-- Product availability and transactional information must come from CRM data, not cached knowledge.
-- Static FAQ answers do not cover paraphrased or semantically similar questions.
-- CRM, memory, vector retrieval, and LLM calls need consistent configuration and observability.
-- Local and production database services require different setup and initialization steps.
+## What it does
 
-### Implemented Solution
-
-1. Embed a user query with the configured sentence-transformer model.
-2. Check the Qdrant semantic CAG cache for a sufficiently similar answer.
-3. On a cache hit, return the cached response immediately.
-4. On a cache miss, run CRAG:
-   - retrieve an initial set of documents;
-   - calculate confidence;
-   - expand retrieval if confidence is low;
-   - generate an answer from the most relevant evidence.
-5. Cache only confident CRAG answers.
-6. Use the CRM tools and SQLAlchemy models for live customer, product, order, payment, shipment, ticket, and return data.
-7. Store short-term and durable memory separately in Supabase PostgreSQL with pgvector.
-8. Use LangFuse helpers for traces and observation updates.
-9. Fall back to deterministic CRM fixtures when an external LLM or API is unavailable.
-
-## Features
-
-### Retrieval
-
-- Parent-child and fixed knowledge-base chunking
-- Sentence-transformer embeddings
-- Qdrant semantic vector search
-- Configurable retrieval `top_k` and similarity threshold
-- Cache hit/miss handling
-- Corrective retrieval with confidence thresholds
-- Expanded retrieval after weak initial results
-- FAQ-based CAG cache warming
-
-### CRM and E-Commerce Operations
-
-- Customer lookup by email, phone, customer ID, external ID, or name
-- Product search by name, SKU, or category
-- Order status, items, payments, and shipment tracking
-- Support-ticket creation
-- Return/refund request creation
-- Product and customer terminal lookup utilities
-- Read-only CRM serialization
-- Synthetic CRM data generation with deterministic fallbacks
-
-### Memory
-
-- Conversation and conversation-turn schemas
-- Short-term conversation history with TTL and turn limits
-- Durable semantic memory facts
-- Episodic conversation summaries
-- Procedural support workflows
-- Memory deduplication
-- Memory decay, pruning, and soft deletion
-
-### Reliability and Observability
-
-- LLM and CRM generation fallbacks
-- Database session cleanup
-- Safe JSON parsing
-- Cache availability checks
-- LangFuse tracing helpers
-- Loguru structured logging
+- Answers product and store-policy questions using knowledge-base retrieval.
+- Looks up customers, products, orders, payments, and shipments.
+- Creates support tickets and return requests.
+- Uses a semantic answer cache for repeated store-guidance questions.
+- Stores recent conversation turns and durable customer facts.
+- Provides REST and MCP tool interfaces for the support services.
 
 ## Architecture
 
-```text
-User query
-    |
-    v
-RAGTool
-    |
-    +--> CAGCache -----------------> Similar cached answer found?
-    |                                     |
-    |                                     +--> Yes: return cached answer
-    |                                     |
-    |                                     +--> No
-    v
-CRAGService
-    |
-    +--> Initial Qdrant retrieval
-    +--> Confidence calculation
-    +--> Optional expanded retrieval
-    +--> LLM answer generation
-    |
-    v
-Cache confident response
-    |
-    v
-CRM/Database tools or knowledge-base result
+```mermaid
+flowchart TD
+    Customer["Customer"] --> API["FastAPI"]
+    API --> Agent["LangGraph support agent"]
+    Agent --> Router{"Route request"}
+
+    Router -->|Customer, product, order, ticket, return| CRM["CRM tools"]
+    Router -->|Store policy or product guidance| RAG["Knowledge search"]
+    Router -->|Current public information| Web["Web search"]
+    Router -->|General conversation| Direct["Direct LLM response"]
+
+    RAG --> Cache{"Semantic answer cache"}
+    Cache -->|Hit| Answer["Support answer"]
+    Cache -->|Miss| CRAG["Corrective retrieval and answer"]
+    CRAG --> KB[("Qdrant knowledge base")]
+    CRAG --> Cache
+    CRM --> DB[("Supabase PostgreSQL")]
+    Agent <--> Memory["Conversation and customer memory"]
+    Memory --> DB
+    Web --> Answer
+    Direct --> Answer
+    CRM --> Answer
+    Cache --> Answer
+    Answer --> API
+    API --> Customer
 ```
 
-### Storage Responsibilities
+**Data sources:** CRM tools are the source of truth for live customer and
+order information. Qdrant contains indexed store content and cached stable
+answers. Supabase PostgreSQL stores CRM data and customer memory.
 
-| System | Responsibility |
-|---|---|
-| Qdrant | Knowledge-base embeddings and semantic CAG entries |
-| Supabase PostgreSQL | CRM records and long-term memory |
-| pgvector | Semantic memory and episodic/procedural embeddings |
-| LangFuse | Traces, observations, metadata, and prompt retrieval |
-| Local files | FAQ, policy, guide, and product knowledge sources |
-
-## End-to-End Workflow
-
-### Knowledge Question
-
-1. Receive a user question.
-2. Embed it with the configured sentence-transformer.
-3. Search the CAG collection for a nearest cached answer.
-4. Return it immediately when similarity meets the configured threshold.
-5. If no cache entry exists, initialize CRAG.
-6. Search the knowledge-base collection.
-7. Calculate retrieval confidence.
-8. Expand document retrieval when confidence is below the CRAG threshold.
-9. Format the selected evidence.
-10. Generate an answer with the configured chat model.
-11. Store the answer only when confidence is acceptable.
-
-### CRM Question
-
-1. Route the request to the CRM tool.
-2. Map the external user ID to the internal CRM customer ID.
-3. Run the relevant SQLAlchemy join or lookup.
-4. Serialize ORM records into JSON-safe dictionaries.
-5. Return a plain-text summary to the agent.
-
-### Cache Rebuild
-
-1. Load FAQ `**Q:**` / `A:` pairs from configured Markdown files.
-2. Validate RAG and CAG embedding model/dimension compatibility.
-3. Initialize the chat model and embedder.
-4. Clear the CAG collection.
-5. Store explicit FAQ answers directly in the cache.
-6. Verify the cache entry count.
-7. Search the first FAQ as a smoke test.
-
-## Project Structure
+## Project structure
 
 ```text
-ecommerce-multiagent-assistant/
-├── config/
-│   ├── model.yaml                 # Chat, router, extractor models and provider URLs
-│   └── rag.yaml                   # Chunking, embedding, retrieval, Qdrant and CAG settings
+.
+├── config/                     # Model, retrieval, embedding, and app settings
 ├── data/
-│   ├── faq/                       # FAQ Markdown knowledge sources
-│   │   ├── customer_support_faq.md
-│   │   └── product_faq.md
-│   ├── guides/                    # Optional guide documents
-│   ├── policies/                  # Optional policy documents
-│   └── vector_store/              # Local Qdrant storage when configured
+│   ├── faq/                    # Frequently asked questions
+│   ├── guides/                 # Store and product guides
+│   └── policies/               # Store policies
 ├── scripts/
-│   ├── build_cag_cache.py         # Clear and warm the semantic CAG cache
-│   └── ingest_to_qdrant.py        # Run or clean knowledge-base ingestion
+│   ├── ingest_to_qdrant.py     # Index knowledge sources
+│   └── build_cag_cache.py     # Populate the FAQ answer cache
 ├── src/
-│   ├── agents/tools/
-│   │   ├── crm_tool.py            # CRM lookup and action dispatcher
-│   │   └── rag_tool.py            # CAG/CRAG and raw Qdrant search tool
-│   ├── api/
-│   │   ├── main.py                # FastAPI application entry (in development)
-│   │   ├── run.py                 # API runner stub (in development)
-│   │   ├── schema.py              # API request/response schemas
-│   │   ├── utils.py               # API utilities
-│   │   └── routers/
-│   │       └── chat.py            # Database-name lookup/script utility
-│   ├── infrastructure/
-│   │   ├── db/
-│   │   │   ├── crm_models.py      # SQLAlchemy CRM ORM models
-│   │   │   ├── crm_init.py        # CRM table verification and DDL application
-│   │   │   ├── sql_client.py      # SQLAlchemy engine, session, memory tables
-│   │   │   ├── supabase_client.py # REST client and Supabase compatibility helpers
-│   │   │   ├── supabase_schema.py # Dynamic PostgreSQL/pgvector DDL generator
-│   │   │   └── qdrant_client.py   # Qdrant connection, collections and search
-│   │   ├── llm/
-│   │   │   └── llm_provider.py    # Chat, router and extractor LLM factories
-│   │   └── observability.py       # LangFuse tracing and prompt helpers
-│   ├── memory/
-│   │   ├── memory_schemas.py      # Conversation, fact, episode and procedure dataclasses
-│   │   ├── memory_policy.py       # Scoring, decay, pruning and deduplication
-│   │   ├── memory_ops.py          # Distill, recall and forget operations
-│   │   ├── short_term_store.py    # Recent turn storage
-│   │   ├── long_term_store.py     # Durable semantic fact storage
-│   │   ├── episodic_store.py      # Conversation episode storage
-│   │   └── procedural_store.py    # Reusable workflow storage
-│   ├── prompts/
-│   │   ├── rag_template.py        # RAG answer-generation template
-│   │   └── memory_prompt.py       # LangFuse memory distillation prompts
+│   ├── agents/                 # Routing, orchestration, state, and tool adapters
+│   │   └── tools/              # CRM, knowledge search, and web search
+│   ├── api/                    # FastAPI app, schemas, dependencies, and routers
+│   ├── infrastructure/        # Database, Qdrant, LLM, and observability clients
+│   ├── mcp/                    # CRM, memory, RAG, CAG, and web MCP servers
+│   ├── memory/                 # Conversation, semantic, episodic, and procedural memory
+│   ├── prompts/                # Agent and memory prompts
 │   ├── services/
-│   │   ├── chat_service/
-│   │   │   ├── cag_cache.py       # Semantic Qdrant cache
-│   │   │   ├── cag_service.py     # Cache-first pipeline
-│   │   │   ├── crag_service.py    # Corrective retrieval pipeline
-│   │   │   └── rag_service.py     # Qdrant retriever and RAG chain
-│   │   ├── crm_service/
-│   │   │   ├── crm_db_client.py   # Read-only CRM ORM query client
-│   │   │   └── crm_llm_data_generation.py
-│   │   │                           # Synthetic CRM data and fallback templates
-│   │   └── ingest_service/
-│   │       ├── chunkers.py        # Parent-child and fixed chunk strategies
-│   │       ├── embedder.py        # OpenAI, Hugging Face, and hash embedders
-│   │       └── pipeline.py        # Knowledge-source loading and ingestion
-│   └── utils/
-│       ├── config_utils.py         # YAML and environment configuration
-│       ├── log_utils.py            # Logging helpers
-│       └── rag_utils.py            # Document formatting, confidence and FAQ parsing
-├── test/
-│   ├── crm_service_test.py         # CRM and synthetic-data tests
-│   ├── ingest_pipeline_test.py     # Ingestion and Qdrant tests
-│   ├── llm_provider_test.py        # LLM provider interface tests
-│   ├── memory_types_test.py        # Memory dataclass and short-term store tests
-│   └── utils_test.py               # Configuration utility tests
-├── pyproject.toml                   # Python package and dependencies
-├── requirements.txt                 # Pinned runtime dependency groups
+│   │   ├── chat_service/       # CAG, CRAG, and retrieval services
+│   │   ├── crm_service/        # CRM access and data generation
+│   │   └── ingest_service/     # Source loading, chunking, and embeddings
+│   └── utils/                  # Configuration, logging, and retrieval helpers
+├── test/                       # Focused unit and integration tests
+├── pyproject.toml
+├── requirements.txt
 └── README.md
 ```
 
-## Technology Stack
+## Core technology
 
-| Area | Technology |
+| Purpose | Primary technology |
 |---|---|
-| Language | Python 3.10+ |
-| API | FastAPI, Uvicorn, Pydantic |
-| AI Orchestration | LangChain, LangGraph |
-| Chat Models | OpenRouter/OpenAI-compatible chat providers |
-| Embeddings | Hugging Face Sentence Transformers |
-| Vector Store | Qdrant |
-| CRM Database | Supabase PostgreSQL |
-| SQL ORM | SQLAlchemy, psycopg |
-| Vector PostgreSQL Type | pgvector |
-| Database Migration | Alembic |
-| REST/Supabase SDK | supabase-py |
-| Observability | LangFuse |
-| Logging | Loguru |
-| Testing | pytest |
-| Synthetic/ML Support | NumPy, scikit-learn, PyTorch, Pandas |
+| API | FastAPI |
+| Agent workflow | LangGraph |
+| CRM and memory database | Supabase PostgreSQL |
+| Knowledge retrieval and answer cache | Qdrant |
+| Models and embeddings | Configured chat models and Sentence Transformers |
+
+The project also uses SQLAlchemy for database access, Pydantic for API
+validation, and pytest for tests.
 
 ## Requirements
 
-- Python 3.10 or later
-- A virtual environment
-- Supabase project credentials for CRM/memory database access
-- Qdrant Cloud credentials or a local Qdrant persist directory
-- OpenRouter or Groq credentials for configured chat models
-- Hugging Face access if the configured sentence-transformer is not cached locally
+- Python 3.10 or newer
+- Supabase PostgreSQL for CRM and persistent memory
+- Qdrant Cloud or a configured local Qdrant instance
+- Model-provider credentials specified by `config/model.yaml`
+- Tavily credentials if public web search is enabled
 
-## Configuration
+## Setup
 
-### RAG and CAG
-
-`config/rag.yaml` controls:
-
-- Source directories
-- Chunking strategy and sizes
-- Sentence-transformer model
-- Embedding dimension
-- Retrieval count and threshold
-- Vector-store collection
-- Chat generation settings
-- CRAG confidence and expanded retrieval
-- CAG collection, TTL, similarity threshold, and cache size
-
-### Models and Providers
-
-`config/model.yaml` controls:
-
-- Router model
-- Extractor model
-- Chat model
-- OpenRouter base URL
-- Groq base URL
-
-### Environment Variables
-
-Create a `.env` file in the repository root:
-
-```dotenv
-# Chat and model providers
-OPENROUTER_API_KEY=your-openrouter-key
-GROQ_API_KEY=your-groq-key
-
-# Supabase REST API
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=your-anon-key
-
-# Supabase PostgreSQL SQLAlchemy connection
-SUPABASE_DB_URL=postgresql+psycopg://postgres.your-project:your-password@aws-0-region.pooler.supabase.com:5432/postgres
-
-# Qdrant
-QDRANT_URL=https://your-qdrant-host
-QDRANT_API_KEY=your-qdrant-key
-QDRANT_COLLECTION_NAME=support_agent_kb
-
-# LangFuse
-LANGFUSE_PUBLIC_KEY=your-public-key
-LANGFUSE_SECRET_KEY=your-secret-key
-LANGFUSE_BASE_URL=https://cloud.langfuse.com
-```
-
-For local Qdrant, omit `QDRANT_URL` and `QDRANT_API_KEY` and configure `rag.vector_store.persist_directory`.
-
-Never commit `.env`, database passwords, API keys, Supabase service-role keys, or real user data.
-
-## Installation
-
-### Windows
+From the repository root, create a virtual environment and install the
+dependencies:
 
 ```powershell
-cd "D:\sample projects\agentic_customer"
-
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-If PowerShell script execution is disabled:
+Create a `.env` file in the repository root. Set values for the providers and
+services enabled in your configuration. Common variables include:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
+```dotenv
+OPENROUTER_API_KEY=your-openrouter-key
+GROQ_API_KEY=your-groq-key
+
+SUPABASE_DB_URL=postgresql+psycopg://user:password@host:5432/postgres
+
+QDRANT_URL=https://your-qdrant-host
+QDRANT_API_KEY=your-qdrant-key
+
+TAVILY_API_KEY=your-tavily-key
 ```
 
-Editable installation is also available through `pyproject.toml`:
+Keep real credentials and customer data out of source control. For local
+Qdrant, configure its local storage in `config/rag.yaml` instead of setting
+the hosted Qdrant credentials.
+
+## Run
+
+Start the API from the repository root:
 
 ```powershell
-python -m pip install -e .
+.\.venv\Scripts\python.exe -m src.api.run
 ```
 
-## Running the Project
+The default address is `http://127.0.0.1:8000`. Set `API_HOST`, `API_PORT`,
+`API_RELOAD`, or `API_LOG_LEVEL` to change the server options. Interactive API
+documentation is available at `/docs`; liveness and readiness endpoints are
+available at `/health` and `/ready`.
 
-### Run the Memory Test File
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q test/memory_types_test.py
-```
-
-### Ingest the Knowledge Base into Qdrant
-
-```powershell
-.\.venv\Scripts\python.exe scripts\ingest_to_qdrant.py
-```
-
-To delete a collection, uncomment or use the `delete_collection()` helper in the script and call it with the target collection name.
-
-### Warm the CAG Cache
-
-```powershell
-.\.venv\Scripts\python.exe scripts\build_cag_cache.py
-```
-
-The script:
-
-1. Parses FAQ Markdown.
-2. Validates model/dimension compatibility.
-3. Clears the existing CAG collection.
-4. Stores FAQ answers.
-5. Verifies the entry count.
-6. Runs a smoke-test query.
-
-### Run the Name Lookup Utility
-
-```powershell
-.\.venv\Scripts\python.exe -m src.api.routers.chat
-```
-
-This prints product names and customer names returned by Supabase.
-
-### Run FastAPI
-
-A FastAPI entry point is in development. Once `src/api/main.py` or `src/api/run.py` is completed, run:
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn src.api.main:app --reload
-```
-
-Open `http://127.0.0.1:8000/docs` for Swagger UI.
-
-## Knowledge-Base and Cache Setup
-
-Place Markdown, text, or PDF content under `data/faq`, `data/policies`, or `data/guides`.
-
-Then run:
+Index the configured knowledge sources and build the FAQ answer cache when
+needed:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\ingest_to_qdrant.py
 .\.venv\Scripts\python.exe scripts\build_cag_cache.py
 ```
 
-FAQ entries should use this format:
+Knowledge sources are read from the paths configured in `config/rag.yaml`.
+Supported input types include Markdown, text, and PDF.
 
-```markdown
-**Q: How can I return an item?**
-A: Contact customer support within 30 days and provide the order number.
-```
+## Main API routes
 
-The FAQ parser accepts multiple Markdown lines after `A:` until the next `**Q:**`.
+| Route | Purpose |
+|---|---|
+| `POST /chat` | Send a customer message to the support agent |
+| `POST /chat/stream` | Receive the final chat result over server-sent events |
+| `/chat_sessions` | Create, list, update, and delete conversations |
+| `/customers` | Customer lookup and profile operations |
+| `/tools/crm/*` | Product, order, support-ticket, and return actions |
+| `/tools/rag/*`, `/tools/cag/*` | Search the knowledge base and manage its answer cache |
+| `/tools/memory/*` | Recall, list, store, and distill customer memory |
+| `/tools/web_search` | Search public web sources |
 
-## Supabase Setup
+See `/docs` for request schemas and the complete route list.
 
-1. Create a Supabase project.
-2. Set `SUPABASE_DB_URL`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY`.
-3. Enable the `pgvector` extension in SQL Editor:
+## Test
 
-```sql
-create extension if not exists vector;
-```
-
-4. Apply the generated CRM/memory schema using the initialization utilities.
-5. Confirm the database can be reached:
-
-```powershell
-.\.venv\Scripts\python.exe -c "from src.infrastructure.db.sql_client import test_connection; print(test_connection())"
-```
-
-6. Verify CRM tables:
-
-```powershell
-.\.venv\Scripts\python.exe -c "from src.infrastructure.db.crm_init import check_crm_schema; print(check_crm_schema())"
-```
-
-## Testing
-
-Run all tests:
+Run the test suite:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Run focused suites:
+Run an individual test module:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q test/memory_types_test.py
-.\.venv\Scripts\python.exe -m pytest -q test/crm_service_test.py
-.\.venv\Scripts\python.exe -m pytest -q test/ingest_pipeline_test.py
-.\.venv\Scripts\python.exe -m pytest -q test/utils_test.py
+.\.venv\Scripts\python.exe -m pytest -q test\memory_types_test.py
 ```
 
-The CRM tests use in-memory SQLite and seed realistic CRM records. Memory tests use a fake SQLAlchemy session so they do not require live Supabase access.
+## Security notes
 
-## Troubleshooting
-
-### `ModuleNotFoundError: No module named 'psycopg'`
-
-Install the PostgreSQL driver:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install "psycopg[binary]>=3.1"
-```
-
-Supabase URLs should use the PostgreSQL SQLAlchemy dialect. This project can use:
-
-```text
-postgresql+psycopg://...
-```
-
-### `SUPABASE_DB_URL must be set`
-
-Set `SUPABASE_DB_URL` in `.env`, including the URL-encoded database password.
-
-### `OPENROUTER_API_KEY is required`
-
-Set `OPENROUTER_API_KEY` before initializing chat-based CRAG or synthetic CRM generation.
-
-### `QDRANT_URL and QDRANT_API_KEY are missing`
-
-Either configure Qdrant Cloud credentials or set `rag.vector_store.persist_directory` for local Qdrant storage.
-
-### Embedding dimension mismatch
-
-Ensure `rag.embedding.dimensions` matches the CAG collection `cag.vector_size` and the existing Qdrant collection.
-
-### FAQ cache is empty
-
-Confirm:
-
-- FAQ Markdown files exist under `data/faq`;
-- entries use `**Q: ...**` and `A: ...`;
-- `SUPABASE_DB_URL` and LLM configuration are valid;
-- Qdrant collection initialization succeeds.
-
-### Database password was exposed
-
-Rotate the password immediately in Supabase and update `.env`. Never paste a database URL containing credentials into logs or Git commits.
-
-## Project Status
-
-### Implemented
-
-- Knowledge-base chunking and ingestion
-- Hugging Face/Sentence-Transformer embeddings
-- Qdrant search and collections
-- CAG cache implementation
-- CRAG retrieval and confidence logic
-- CRM ORM models
-- CRM read and action tools
-- Synthetic CRM data with fallbacks
-- Supabase SQL/REST clients
-- Dynamic Supabase schema generation
-- Memory schemas, policies and stores
-- Memory unit tests
-- LangFuse observability helpers
-
-### In Development
-
-- Complete FastAPI application wiring
-- Agent routing and orchestration entry points
-- Full memory-store integration
-- Production-safe authentication and RLS user-context handling
-- API endpoint coverage
-- End-to-end agent tests
-- Deployment and container configuration
-
-## Security Guidelines
-
-- Use environment variables for credentials.
-- Use Supabase RLS and server-side authorization.
-- Never place the Supabase service-role key in browser or client code.
-- Map authenticated identities to CRM `customer_id` values before database writes.
-- Add SQL/ORM parameter binding for every dynamic database value.
-- Sanitize rendered LLM output before returning it to a UI.
-- Redact secrets and credentials from logs and traceback attachments.
-- Rotate credentials after accidental exposure.
-- Add rate limiting and request size limits to public endpoints.
-- Keep cache entries free of sensitive authentication secrets.
-
-## Contributing
-
-1. Create a focused feature branch.
-2. Follow the existing `src/...` absolute import convention.
-3. Add or update docstrings for public functions and classes.
-4. Add focused tests under `test/`.
-5. Run compile checks and relevant pytest suites.
-6. Do not commit `.env`, virtual environments, cache files, or credentials.
-
-```powershell
-.\.venv\Scripts\python.exe -m compileall -q src scripts test
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-## License
-
-MIT License. See [LICENSE](LICENSE) when the repository license file is present.
+- Authenticate users in the application that calls this API; do not trust a
+  client-supplied `user_id` as proof of identity.
+- Enforce authorization and Supabase row-level security for customer and
+  conversation data.
+- Restrict cache clearing and other maintenance operations to authorized
+  operators.
+- Keep API keys, database URLs, and real customer data out of logs and Git.
